@@ -1,0 +1,28 @@
+{
+  "name": "boceto",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "description": "Mobile sketchbook with brushes, layers and simple shapes that works offline",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "check": "tsc --noEmit && vitest run && vite build",
+    "e2e": "vite build && node e2e/run.mjs",
+    "deploy": "npm run check && wrangler deploy"
+  },
+  "dependencies": {
+    "@fontsource/patrick-hand": "^6.0.1"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

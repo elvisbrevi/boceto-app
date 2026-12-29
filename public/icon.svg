@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#fbfaf7" />
+  <!-- The rough sketch in blue and, on top, the final ink line. -->
+  <g fill="none" stroke="#8fd3ea" stroke-width="9" stroke-linecap="round">
+    <path d="M256 70v372M70 268h372" />
+    <ellipse cx="256" cy="262" rx="146" ry="140" transform="rotate(-8 256 262)" />
+    <ellipse cx="258" cy="260" rx="136" ry="150" transform="rotate(12 258 260)" />
+  </g>
+  <path d="M349 151c-34-30-84-40-128-26-62 20-104 82-98 148 7 74 72 126 144 120 70-6 124-66 120-136-3-46-38-82-82-82-42 0-76 32-78 74-1 32 22 58 54 60 24 1 44-15 47-38" fill="none" stroke="#1c1d1f" stroke-width="27" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

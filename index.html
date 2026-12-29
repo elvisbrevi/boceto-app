@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f6f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#19191b" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- Not black-translucent: on iOS 26 it leaves a gap at the bottom and a veil over the status bar. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Boceto" />
+    <meta name="description" content="A sketchbook for your phone: brushes, layers and simple shapes. Works offline." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <title>Boceto</title>
+  </head>
+  <body inert>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-gallery" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4.5 10H14a5.5 5.5 0 0 1 0 11h-3" /></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M19.5 10H10a5.5 5.5 0 0 0 0 11h3" /></symbol>
+      <symbol id="i-symmetry" viewBox="0 0 24 24"><path d="M12 3v3M12 9v2.5M12 14.5V17M12 20v1M8.5 6.5 3 18h5.5zM15.5 6.5 21 18h-5.5z" /></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 9 4.8-9 4.8-9-4.8zM3 12.5l9 4.8 9-4.8M3 16.5l9 4.8 9-4.8" /></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3" /></symbol>
+      <symbol id="i-brush" viewBox="0 0 24 24"><path d="m4 20 1.2-4.8L16.4 4a1.9 1.9 0 0 1 2.7 0l.9.9a1.9 1.9 0 0 1 0 2.7L8.8 18.8zM14 6.5l3.5 3.5" /></symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m9 19.5-5-5a1.6 1.6 0 0 1 0-2.3L12.7 3.5a1.6 1.6 0 0 1 2.3 0l5 5a1.6 1.6 0 0 1 0 2.3L11.5 19.5zM8.3 8 16 15.5M9 19.5h11" /></symbol>
+      <symbol id="i-fill" viewBox="0 0 24 24"><path d="m10.5 4 8 8-6.7 6.7a1.8 1.8 0 0 1-2.6 0l-5.4-5.4a1.8 1.8 0 0 1 0-2.6L12 2.5M4 12h14M20.5 15.5s1.8 2.2 1.8 3.5a1.8 1.8 0 0 1-3.6 0c0-1.3 1.8-3.5 1.8-3.5z" /></symbol>
+      <symbol id="i-lasso" viewBox="0 0 24 24"><path d="M8 15.5c-3-.9-5-2.9-5-5.5C3 6.4 7 4 12 4s9 2.4 9 6-4 6-9 6c-.7 0-1.4 0-2-.1M8 13.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.5 17.5c0 1.5-1 2.5-2.5 3" /></symbol>
+      <symbol id="i-shapes" viewBox="0 0 24 24"><rect x="3.5" y="10" width="10.5" height="10.5" rx="1.5" /><path d="M9.5 6.8a6 6 0 1 1 7.7 7.7" /></symbol>
+      <symbol id="i-move" viewBox="0 0 24 24"><path d="m5 3.5 14 7-6 2-2.5 6z" /></symbol>
+      <symbol id="i-rect" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2" /></symbol>
+      <symbol id="i-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="7.5" /></symbol>
+      <symbol id="i-diamond" viewBox="0 0 24 24"><path d="m12 3.5 8.5 8.5-8.5 8.5L3.5 12z" /></symbol>
+      <symbol id="i-line" viewBox="0 0 24 24"><path d="M4.5 19.5 19.5 4.5" /></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4.5 19.5 19 5M9.5 5H19v9.5" /></symbol>
+      <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7.5V5h14v2.5M12 5v14M9 19h6" /></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 17 5-4 3.5 2.7L16 12l4.5 4.5" /></symbol>
+      <symbol id="i-sketchy" viewBox="0 0 24 24"><path d="M3 14c2.5-6 5-8 6-6.5S5.5 15 7.5 16s5-7 7-6-2 5.5.5 6 3-2.5 6-3.5" /></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 6h10M4 11h7M4 16h5M13 19l.8-3.2L19.5 10l2.4 2.4-5.7 5.8z" /></symbol>
+      <symbol id="i-duplicate" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2" /><path d="M15.5 5.5v-.1a2 2 0 0 0-2-1.9H5.5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2" /></symbol>
+      <symbol id="i-front" viewBox="0 0 24 24"><path d="M12 20V9M7.5 13 12 8.5l4.5 4.5M4 4h16" /></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M4 20h16" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5V4h6v2.5M6 6.5l1 13.5h10l1-13.5M10 10.5v6M14 10.5v6" /></symbol>
+      <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18M8.5 7 3.5 17h5zM15.5 7l5 10h-5z" /></symbol>
+      <symbol id="i-all" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8.5 8.5h7v7h-7z" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11" /></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></symbol>
+      <symbol id="i-hidden" viewBox="0 0 24 24"><path d="M3 9.5c1.8 2.7 5 4.5 9 4.5s7.2-1.8 9-4.5M5.5 12.5 4 15M10 14l-.5 3M14 14l.5 3M18.5 12.5 20 15" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11.5l6-6 6 6" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v13.5M6 12.5l6 6 6-6" /></symbol>
+      <symbol id="i-merge" viewBox="0 0 24 24"><path d="M12 3v9M8 8.5l4 4 4-4M4 16h16M4 20h16" /></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-4 4 4M7 11H5.5v9.5h13V11H17" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+    </svg>
+
+    <canvas id="screen" aria-label="Drawing canvas"></canvas>
+
+    <header id="topbar">
+      <button id="btn-gallery" class="icon" type="button" aria-label="My drawings"><svg><use href="#i-gallery" /></svg></button>
+      <button id="btn-fit" type="button" aria-label="Fit to screen" hidden></button>
+      <span class="spacer"></span>
+      <button id="btn-undo" class="icon" type="button" aria-label="Undo"><svg><use href="#i-undo" /></svg></button>
+      <button id="btn-redo" class="icon" type="button" aria-label="Redo"><svg><use href="#i-redo" /></svg></button>
+      <span class="spacer"></span>
+      <button id="btn-symmetry" class="icon" type="button" aria-label="Symmetry" aria-pressed="false"><svg><use href="#i-symmetry" /></svg></button>
+      <button id="btn-layers" class="icon" type="button" aria-label="Layers" aria-expanded="false" aria-controls="panel-layers"><svg><use href="#i-layers" /></svg></button>
+      <button id="btn-menu" class="icon" type="button" aria-label="More options" aria-expanded="false" aria-controls="panel-menu"><svg><use href="#i-menu" /></svg></button>
+    </header>
+
+    <footer id="bottombar">
+      <div id="overlay">
+        <div id="toast" role="status"></div>
+        <div id="context"></div>
+        <section id="panel-brushes" class="panel" aria-label="Brushes" hidden></section>
+        <section id="panel-color" class="panel" aria-label="Color" hidden></section>
+        <section id="panel-layers" class="panel" aria-label="Layers" hidden></section>
+        <section id="panel-menu" class="panel" aria-label="More options" hidden></section>
+      </div>
+      <div id="sliders">
+        <label class="slider size"><span>Size</span><output></output><input id="slider-size" type="range" min="0" max="1000" /></label>
+        <label class="slider opacity"><span>Opacity</span><output></output><input id="slider-opacity" type="range" min="1" max="100" /></label>
+      </div>
+      <nav id="tools" aria-label="Tools">
+        <button type="button" data-tool="brush"><svg><use href="#i-brush" /></svg><span>Brush</span></button>
+        <button type="button" data-tool="eraser"><svg><use href="#i-eraser" /></svg><span>Eraser</span></button>
+        <button type="button" data-tool="fill"><svg><use href="#i-fill" /></svg><span>Fill</span></button>
+        <button type="button" data-tool="lasso"><svg><use href="#i-lasso" /></svg><span>Lasso</span></button>
+        <button type="button" data-tool="shapes"><svg><use href="#i-shapes" /></svg><span>Shapes</span></button>
+        <button id="btn-color" type="button" aria-expanded="false" aria-controls="panel-color"><i class="swatch"></i><span>Color</span></button>
+      </nav>
+    </footer>
+
+    <section id="gallery" aria-label="My drawings" hidden>
+      <header>
+        <h1>My drawings</h1>
+        <button id="btn-close-gallery" class="icon" type="button" aria-label="Back to drawing"><svg><use href="#i-close" /></svg></button>
+      </header>
+      <ul id="drawings"></ul>
+    </section>
+
+    <dialog id="dialog"></dialog>
+    <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
