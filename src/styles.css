@@ -244,7 +244,7 @@ input[type='range']::-moz-range-thumb {
 
 #tools {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 2px;
 }
 
@@ -316,6 +316,33 @@ input[type='range']::-moz-range-thumb {
   padding: 0 4px 0 14px;
   font-size: 14px;
   color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tiles in a single line that scrolls sideways. */
+.strip {
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.strip .icon {
+  flex: none;
+  width: 44px;
+}
+
+.strip canvas {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.pixel-art {
+  image-rendering: pixelated;
 }
 
 .labeled {
@@ -593,6 +620,7 @@ dd {
 }
 
 dialog {
+  overflow-wrap: anywhere;
   width: min(92vw, 380px);
   padding: 20px;
   border: 0;

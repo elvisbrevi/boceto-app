@@ -1,0 +1,283 @@
+/** Built-in tiles as 16×16 pixel art: one letter per pixel, a dot is transparent. */
+export const INKS: Record<string, string> = {
+  k: '#1c1d1f', K: '#55585e', g: '#9a9da3', l: '#d9dadb', w: '#ffffff',
+  b: '#4a2f27', B: '#8a5a3c', t: '#c68b5c', s: '#e8bf98', S: '#f7e0cb',
+  R: '#d1393f', o: '#f6a04d', y: '#f9d15c',
+  N: '#1f5c4d', n: '#4d8f4f', m: '#a9c14a',
+  c: '#a4dded', C: '#3f7fc4', D: '#2b3f86',
+}
+
+export const TILE_ART: [name: string, art: string][] = [
+  ['Ground', `
+    mmmmmmmmmmmmmmmm
+    mmnmmmmnmmmmnmmm
+    nnnnnnnnnnnnnnnn
+    nnnnnnnnnnnnnnnn
+    nNnnnNNnnnNnnnNn
+    NNNnNNBNnNNNnNNN
+    BNBNNBBBNNBBNNBB
+    BBBBBBBBBBBBBBBB
+    BBBBBBBtBBBBBBBB
+    BBtBBBBBBBBBbBBB
+    BBBBBBBBBBBBBBBB
+    BBBBbBBBBBtBBBBB
+    BBBBBBBBBBBBBBtB
+    BtBBBBBBbBBBBBBB
+    BBBBBBtBBBBBBBBB
+    BBBBBBBBBBBBBbBB`],
+  ['Dirt', `
+    BBBBBBBBBBBBBBBB
+    BBBtBBBBBBBBBBBB
+    BBBBBBBBBbbBBBBB
+    BBBBBBBBBBBBBBtB
+    BbBBBBBBBBBBBBBB
+    BBBBBBtBBBBBBBBB
+    BBBBBBBBBBBBtBBB
+    BBBBbBBBBBBBBBBB
+    BBBBBBBBBtBBBBBB
+    BtBBBBBBBBBBBbBB
+    BBBBBBBBBBBBBBBB
+    BBBBBBbbBBBBBBBB
+    BBBBBBBBBBBtBBBB
+    BBbBBBBBBBBBBBBB
+    BBBBBtBBBBBBBBbB
+    BBBBBBBBBbBBBBBB`],
+  ['Grass', `
+    nnnnnnnnnnnnnnnn
+    nnnnmnnnnnnnnnnn
+    nnmnmnnnnnnNnnnn
+    nnnmnnnnnnnnnnnn
+    nnnnnnnnnnnnnnnn
+    nnnnnnnnnmnnnnnn
+    nNnnnnnmnmnnnnnn
+    nnnnnnnnmnnnnNnn
+    nnnnnnnnnnnnnnnn
+    nnnnnNnnnnnnnnnn
+    nnnnnnnnnnnnmnnn
+    nmnnnnnnnnmnmnnn
+    nmnmnnnnnnnmnnnn
+    nnmnnnnnNnnnnnnn
+    nnnnnnnnnnnnnnnn
+    nnnnnnnnnnnnnnNn`],
+  ['Sand', `
+    ssssssssssssssss
+    ssssSSssssssssss
+    ssssssssssstssss
+    ssssssssssssssss
+    stssssssssssssss
+    ssssssssSSSsssss
+    sssssssssssssssS
+    ssssstssssssssss
+    ssssssssssssssss
+    sSSssssssssstsss
+    ssssssssssssssss
+    sssssssstsssssss
+    sssssssssssssSss
+    ssstssSSssssssss
+    ssssssssssssssss
+    ssssssssssstssss`],
+  ['Stone', `
+    lllllllKllllllll
+    lgggggKKlggggggg
+    ggggggKKgggggggK
+    ggggggKKgggggggK
+    gggggKKKgggggggK
+    KKKKKKKKKggggKKK
+    KlllllllKKKKKKll
+    KlggggggglKllggg
+    KggggggggKKlgggg
+    KggggggggKKggggg
+    KKggggggKKKggggg
+    lKKKKKKKKlKKgggK
+    lllllKKlllllKKKK
+    gggggKKlggggKKlg
+    gggggKKgggggKKgg
+    KKKKKKKKKKKKKKKK`],
+  ['Brick', `
+    llllllllllllllll
+    RRRRRRRlRRRRRRRl
+    RRRRRRRlRRRRRRRl
+    RRRRRRRlRRRRRRRl
+    llllllllllllllll
+    RRRlRRRRRRRlRRRR
+    RRRlRRRRRRRlRRRR
+    RRRlRRRRRRRlRRRR
+    llllllllllllllll
+    RRRRRRRlRRRRRRRl
+    RRRRRRRlRRRRRRRl
+    RRRRRRRlRRRRRRRl
+    llllllllllllllll
+    RRRlRRRRRRRlRRRR
+    RRRlRRRRRRRlRRRR
+    RRRlRRRRRRRlRRRR`],
+  ['Wood', `
+    tttttttttttbtttt
+    ttttttttBBtbtttt
+    tBBBttttttttbttt
+    tttttttttttbtttt
+    bbbbbbbbbbbbbbbb
+    ttttbttttttttttt
+    ttttbttttBBBtttt
+    ttttbttttttttttt
+    tBBtbtttttttttBt
+    bbbbbbbbbbbbbbbb
+    tttttttttbtttttt
+    ttBBBttttbtttttt
+    tttttttttbttBBtt
+    tttttttttbtttttt
+    tttttBttttbttttt
+    bbbbbbbbbbbbbbbb`],
+  ['Water', `
+    CCCCCCCCCCCCCCCC
+    CCCCCCCCCCCCCCCC
+    CCccCCCCCCCCCCCC
+    CcCCcCCCCCCcccCC
+    CCCCCcCCCCcCCCcC
+    CCCCCCccccCCCCCc
+    CCCCCCCCCCCCCCCC
+    CCCCCCCCCCCCCCCC
+    CCCCCCCCCCCCCCCC
+    CCCCCCCCCCCCCCCC
+    CCCCCCCCCCccCCCC
+    CCcccCCCCcCCcCCC
+    CcCCCcCCcCCCCcCC
+    cCCCCCccCCCCCCcc
+    CCCCCCCCCCCCCCCC
+    CCCCCCCCCCCCCCCC`],
+  ['Lava', `
+    ooooooooooRRoooo
+    oooyyooooRRRRooo
+    ooyyyyoooRRRRooo
+    ooyyyooooooRoooo
+    ooooooooooooooyy
+    oRRoooooooooooyy
+    RRRRoooyyooooooo
+    RRRRRoooyyyooooo
+    oRRRoooooyyooooo
+    oooooooooooooRRo
+    oyoooooooooooRRo
+    yyyooRRoooooooRo
+    oyyoRRRRoooooooo
+    ooooRRRooooyyooo
+    oooooRoooooyyyoo
+    ooooooooooooyooo`],
+  ['Platform', `
+    bbbbbbbbbbbbbbbb
+    tttttttbtttttttb
+    ttBBtttbtttBBttb
+    tttttttbtttttttb
+    BBBBBBBbBBBBBBBb
+    bbbbbbbbbbbbbbbb
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`],
+  ['Ladder', `
+    ..bt........bt..
+    ..bttttttttttt..
+    ..bBBBBBBBBBBt..
+    ..bt........bt..
+    ..bt........bt..
+    ..bttttttttttt..
+    ..bBBBBBBBBBBt..
+    ..bt........bt..
+    ..bt........bt..
+    ..bttttttttttt..
+    ..bBBBBBBBBBBt..
+    ..bt........bt..
+    ..bt........bt..
+    ..bttttttttttt..
+    ..bBBBBBBBBBBt..
+    ..bt........bt..`],
+  ['Door', `
+    ....bbbbbbbb....
+    ..bbttttttttbb..
+    .bttBttttttBttb.
+    .btBtttBBtttBtb.
+    bttBtttBBtttBttb
+    bttBtttBBtttBttb
+    bBBBBBBBBBBBBBBb
+    bttBtttBBtttBttb
+    bttBtttBBtttBttb
+    bttBtttBBtyyBttb
+    bttBtttBBtyyBttb
+    bttBtttBBtttBttb
+    bBBBBBBBBBBBBBBb
+    bttBtttBBtttBttb
+    bttBtttBBtttBttb
+    bttBtttBBtttBttb`],
+  ['Tree', `
+    .....NNNNNN.....
+    ...NNnnnnnnNN...
+    ..NnnmmnnnnnnN..
+    .NnnmmnnnnnnnnN.
+    .NnmmnnnnnmnnnN.
+    NnnnnnnnnmmnnnnN
+    NnnnnnnnnnnnnnnN
+    NnnmnnnnnnnnnNnN
+    NNnnnnnnNnnnnNNN
+    .NNnnNnnnnnNNNN.
+    ..NNNNNnnNNNNN..
+    ....NNNNNNNN....
+    ......bBBb......
+    ......bBBb......
+    ......bBBb......
+    .....bbBBbb.....`],
+  ['Flower', `
+    ................
+    ................
+    .....RR.RR......
+    ....RRRRRRR.....
+    ....RRRyRRR.....
+    .....RyyyR......
+    ....RRRyRRR.....
+    ....RRRRRRR.....
+    .....RRnRR......
+    .......n........
+    ...nn..n..nn....
+    ...nnn.n.nnn....
+    ....nnnnnnn.....
+    .....nnnnn......
+    .......n........
+    .......n........`],
+  ['Spikes', `
+    ................
+    ................
+    ................
+    ................
+    ...l.......l....
+    ...l.......l....
+    ..lgg.....lgg...
+    ..lgg.....lgg...
+    ..lgg.....lgg...
+    .llggK...llggK..
+    .llggK...llggK..
+    .llggK...llggK..
+    llgggKK.llgggKK.
+    llgggKK.llgggKK.
+    KKKKKKKKKKKKKKKK
+    kkkkkkkkkkkkkkkk`],
+  ['Coin', `
+    ................
+    .....bbbbbb.....
+    ...bbyyyyyybb...
+    ..byywwyyyyyob..
+    ..bywyyyyyyyob..
+    .byywyyooyyyyob.
+    .bywyyyooyyyyob.
+    .byyyyyooyyyyob.
+    .byyyyyooyyyyob.
+    .byyyyyooyyyyob.
+    .byyyyyooyyyyob.
+    ..byyyyyyyyoob..
+    ..byyyyyyyooob..
+    ...bboooooobb...
+    .....bbbbbb.....
+    ................`],
+]

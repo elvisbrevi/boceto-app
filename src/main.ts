@@ -265,6 +265,7 @@ if (!last || !(await openDrawing(last))) {
   if (!last) ui.notify('Draw with one finger. Use two to move and zoom the canvas; a two-finger tap undoes.')
 }
 document.body.inert = false
+void editor.loadTiles()
 void navigator.storage?.persist?.()
 
 Object.assign(window, { __boceto: editor })

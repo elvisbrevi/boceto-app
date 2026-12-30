@@ -19,6 +19,9 @@ shapes. It is a PWA: install it from the browser and it works offline.
   transparency. Hide the paper to export with a transparent background.
 - **Shapes:** rectangle, ellipse, diamond, line, arrow, text and image, clean or
   hand-drawn. You can move, rotate and restyle them later.
+- **Tiles:** a grid to paint squares with 16 built-in pixel art tiles, or with your
+  own: turn any square of the drawing into a tile, or bring in image files. You
+  choose the size of the grid, and it can stay visible while you use the brushes.
 - **Also:** lasso to move, rotate or copy part of a drawing, flood fill with
   tolerance, symmetry, and a gallery.
 
@@ -66,7 +69,9 @@ TypeScript and Canvas 2D, with no framework.
 - `drawing.ts` holds the layers, the flattened image and the history, which stores
   cropped patches instead of whole canvases. Its memory limits exist because of
   Safari on iOS.
-- `shapes.ts` has the shapes, `storage.ts` IndexedDB, and `ui.ts` the panels.
+- `shapes.ts` has the shapes, `grid.ts` and `tiles.ts` the grid and its tiles,
+  `storage.ts` IndexedDB, and `ui.ts` the panels. Tiles are painted as pixels on a
+  drawing layer, so every other tool works on them.
 
 ## License
 

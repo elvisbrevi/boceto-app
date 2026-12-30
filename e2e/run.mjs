@@ -322,6 +322,141 @@ async function webkitBasics() {
   await browser.close()
 }
 
+/** The grid: painting, erasing and making tiles, which outlive the page and the drawing. */
+async function tiles(engine, device) {
+  const browser = await engine.launch()
+  const context = await browser.newContext({ ...devices[device] })
+  const { page, errors } = await openPage(context)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const strip = page.getByRole('group', { name: 'Tiles' })
+  /** Screen position of the middle of a square. */
+  const square = (x, y) =>
+    page.evaluate(
+      ([x, y]) => {
+        const e = window.__boceto
+        const { cell } = e.doc
+        const v = e.view()
+        return [v.x + (x + 0.5) * cell * v.scale, v.y + (y + 0.5) * cell * v.scale]
+      },
+      [x, y],
+    )
+  const drag = async (from, to, steps) => {
+    await page.mouse.move(...(await square(...from)))
+    await page.mouse.down()
+    await page.mouse.move(...(await square(...to)), { steps })
+    await page.mouse.up()
+    await sleep(60)
+  }
+  /** Which squares of a row have something painted on the active layer. */
+  const row = (y) =>
+    page.evaluate((y) => {
+      const { cell, width, activeLayer } = window.__boceto.doc
+      const ctx = activeLayer.canvas.getContext('2d')
+      return Array.from({ length: Math.ceil(width / cell) }, (_, x) => (ctx.getImageData(x * cell, y * cell, cell, cell).data.some((v) => v) ? '#' : '.')).join('')
+    }, y)
+
+  await button('Tiles').click()
+  await strip.getByRole('button', { name: 'Brick' }).click()
+  await drag([1, 2], [6, 2], 1)
+  assert.match(await row(2), /^\.######\.+$/, 'a fast drag leaves no gaps')
+  assert.match(await row(1) + (await row(3)), /^\.+$/, 'and stays in its row')
+  const brick = await color(page, ...(await square(3, 2)))
+  await drag([3, 2], [3, 2], 1)
+  assert.equal(await color(page, ...(await square(3, 2))), brick)
+
+  await button('Erase square').click()
+  await drag([2, 2], [3, 2], 1)
+  assert.match(await row(2), /^\.#\.\.###\.+$/, 'erases whole squares')
+  await button('Undo').click()
+  assert.match(await row(2), /^\.######\.+$/)
+
+  await button('Symmetry').click()
+  await strip.getByRole('button', { name: 'Coin' }).click()
+  await drag([0, 5], [0, 5], 1)
+  await button('Symmetry').click()
+  assert.equal((await row(5)).replaceAll('.', '').length, 2, 'symmetry paints the mirrored square too')
+
+  // A new tile from what is drawn in a square; an empty one is not taken.
+  await button('New tile').click()
+  await button('From a square of the drawing').click()
+  await drag([4, 7], [4, 7], 1)
+  assert.equal(await page.locator('#toast').textContent(), 'There is nothing drawn in that square')
+  await drag([0, 5], [0, 5], 1)
+  await page.getByRole('textbox', { name: 'Tile name' }).fill('My coin')
+  await button('Done').click()
+  await strip.getByRole('button', { name: 'My coin' }).waitFor()
+  await drag([4, 7], [4, 7], 1)
+  assert.match(await row(7), /^\.{4}#\.+$/, 'the new tile is ready to paint')
+  const same = await page.evaluate(() => {
+    const { cell, activeLayer } = window.__boceto.doc
+    const read = (x, y) => activeLayer.canvas.getContext('2d').getImageData(x * cell, y * cell, cell, cell).data
+    const [a, b] = [read(0, 5), read(4, 7)]
+    return a.every((v, i) => Math.abs(v - b[i]) <= 2)
+  })
+  assert.ok(same, 'and looks like the original')
+  // Choosing a tile leaves the picking mode, and an empty name keeps the suggested one.
+  await button('New tile').click()
+  await button('From a square of the drawing').click()
+  await strip.getByRole('button', { name: 'Brick' }).click()
+  await drag([4, 9], [4, 9], 1)
+  assert.match(await row(9), /^\.{4}#\.+$/, 'paints instead of picking')
+  await button('New tile').click()
+  await button('From a square of the drawing').click()
+  await drag([4, 9], [4, 9], 1)
+  await page.getByRole('textbox', { name: 'Tile name' }).fill('')
+  await button('Done').click()
+  await strip.getByRole('button', { name: 'Tile 2' }).waitFor()
+  await button('Delete tile').click()
+  await button('Delete').click()
+
+  // Images: pixel art is kept exact, and importing does not override a tile chosen meanwhile.
+  const sprite = await page.evaluate(async () => {
+    const c = document.createElement('canvas')
+    c.width = 16
+    c.height = 23
+    const ctx = c.getContext('2d')
+    for (let i = 0; i < 16 * 23; i++) {
+      ctx.fillStyle = (i + Math.floor(i / 16)) % 2 ? '#f00' : '#00f'
+      ctx.fillRect(i % 16, Math.floor(i / 16), 1, 1)
+    }
+    const file = new File([await new Promise((ok) => c.toBlob(ok))], 'sprite.png', { type: 'image/png' })
+    const e = window.__boceto
+    const importing = e.importTiles([file])
+    e.selectTile('erase')
+    await importing
+    const tile = e.tiles.at(-1)
+    const { data } = tile.canvas.getContext('2d').getImageData(0, 0, 23, 23)
+    const inks = new Set()
+    for (let i = 0; i < data.length; i += 4) inks.add(data.slice(i, i + 4).join())
+    await e.deleteTile(tile)
+    return { inks: [...inks].sort(), selected: e.settings.tile }
+  })
+  assert.deepEqual(sprite, { inks: ['0,0,0,0', '0,0,255,255', '255,0,0,255'], selected: 'erase' })
+  await page.locator('#tile-files').setInputFiles(new globalThis.URL('../public/icon-192.png', import.meta.url).pathname)
+  await strip.getByRole('button', { name: 'icon-192' }).waitFor()
+
+  // The grid size belongs to the drawing; changing it leaves what is painted alone.
+  const before = await row(2)
+  await page.locator('#slider-size').fill('250')
+  assert.equal(await page.evaluate(() => window.__boceto.doc.cell), 64)
+  await leave(page)
+  await page.reload()
+  await page.waitForFunction(() => window.__boceto?.tiles.filter((t) => t.own).length === 2)
+  assert.deepEqual(await page.evaluate(() => [window.__boceto.doc.cell, window.__boceto.tile.name]), [64, 'icon-192'], 'grid and tiles come back')
+  await button('Tiles').click()
+  await page.screenshot({ path: `${screenshots}tiles-${engine.name()}.png` })
+  assert.ok(before.includes('#') && (await page.evaluate(() => window.__boceto.doc.layers[0].canvas.getContext('2d').getImageData(0, 0, 900, 900).data.some((v) => v))))
+
+  await button('Delete tile').click()
+  await button('Delete').click()
+  await strip.getByRole('button', { name: 'icon-192' }).waitFor({ state: 'detached' })
+  await page.reload()
+  await page.waitForFunction(() => window.__boceto?.tiles.some((t) => t.own))
+  assert.deepEqual(await page.evaluate(() => window.__boceto.tiles.filter((t) => t.own).map((t) => t.name)), ['My coin'])
+  assert.deepEqual(errors, [])
+  await browser.close()
+}
+
 /** Startup and saving must survive blocked site data and a missing encoder, and nothing may be drawn before the last drawing is open. */
 async function startup() {
   const browser = await chromium.launch()
@@ -368,6 +503,9 @@ try {
   console.log('chromium: ok')
   await webkitBasics()
   console.log('webkit: ok')
+  await tiles(chromium, 'Pixel 7')
+  await tiles(webkit, 'iPhone 15')
+  console.log('tiles: ok')
   await startup()
   console.log('startup: ok')
 } finally {

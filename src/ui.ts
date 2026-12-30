@@ -1,9 +1,11 @@
 import { hexToHsv, hsvToHex, parseHex, type Hsv } from './color'
 import type { BlendMode } from './drawing'
-import { $, button, el, icon, askText } from './dom'
+import { $, button, confirm, dialog, el, icon, askText } from './dom'
 import type { Editor, ShapeTool, Tool, EditorUi } from './editor'
 import { applyGrain, createStamp, BRUSHES, paintDab, type Brush } from './brushes'
 import { Tracer } from './stroke'
+import { CELL_STEP, MAX_CELL } from './grid'
+import { ERASE, isPixelArt } from './tiles'
 import { clamp } from './view'
 
 type Panel = 'brushes' | 'color' | 'layers' | 'menu'
@@ -52,6 +54,8 @@ export class Ui implements EditorUi {
   private hsv: Hsv = { h: 0, s: 0, v: 0 }
   private pendingFrame = 0
   private timer = 0
+  /** Selected tile the last time the tiles were painted; null if they were not visible. */
+  private shownTile: string | null = null
   private readonly sizeSlider = $<HTMLInputElement>('#slider-size')
   private readonly opacitySlider = $<HTMLInputElement>('#slider-opacity')
 
@@ -87,11 +91,11 @@ export class Ui implements EditorUi {
     }
     this.sizeSlider.oninput = () => {
       editor.size = this.toSize(Number(this.sizeSlider.value))
-      if (editor.tool !== 'fill') editor.previewSize = editor.size
+      if (editor.tool !== 'fill' && editor.tool !== 'tiles') editor.previewSize = editor.size
     }
     this.opacitySlider.oninput = () => {
       editor.opacity = Number(this.opacitySlider.value) / 100
-      if (editor.tool !== 'fill') editor.previewSize = editor.size
+      if (editor.tool !== 'fill' && editor.tool !== 'tiles') editor.previewSize = editor.size
     }
     this.sizeSlider.onchange = this.opacitySlider.onchange = () => {
       editor.previewSize = null
@@ -103,6 +107,12 @@ export class Ui implements EditorUi {
       const file = field.files?.[0]
       field.value = ''
       if (file) void editor.importImage(file)
+    }
+    $<HTMLInputElement>('#tile-files').onchange = (e) => {
+      const field = e.target as HTMLInputElement
+      const files = [...(field.files ?? [])]
+      field.value = ''
+      void editor.importTiles(files)
     }
     addEventListener('keydown', (e) => this.onKey(e))
   }
@@ -138,6 +148,10 @@ export class Ui implements EditorUi {
     return askText(current ? 'Edit text' : 'Enter text', current, true)
   }
 
+  askTileName(current: string): Promise<string | null> {
+    return askText('Tile name', current)
+  }
+
   closePanel(): boolean {
     if (!this.openPanel) return false
     this.openPanel = null
@@ -163,12 +177,14 @@ export class Ui implements EditorUi {
 
   private toSize(v: number): number {
     if (this.editor.tool === 'fill') return Math.round((v / 1000) * MAX_TOLERANCE)
+    if (this.editor.tool === 'tiles') return Math.max(1, Math.round(((v / 1000) * MAX_CELL) / CELL_STEP)) * CELL_STEP
     const n = MAX_SIZE ** (v / 1000)
     return n < 10 ? Math.round(n * 2) / 2 : Math.round(n)
   }
 
   private fromSize(n: number): number {
     if (this.editor.tool === 'fill') return (n / MAX_TOLERANCE) * 1000
+    if (this.editor.tool === 'tiles') return (n / MAX_CELL) * 1000
     return (Math.log(clamp(n, 1, MAX_SIZE)) / Math.log(MAX_SIZE)) * 1000
   }
 
@@ -184,14 +200,16 @@ export class Ui implements EditorUi {
     for (const b of document.querySelectorAll<HTMLElement>('[data-tool]')) b.ariaPressed = String(b.dataset.tool === e.tool)
     $('#btn-color').style.setProperty('--color', e.color)
 
+    this.sizeSlider.step = String(e.tool === 'tiles' ? (1000 * CELL_STEP) / MAX_CELL : 1)
     if (document.activeElement !== this.sizeSlider || !e.previewSize) this.sizeSlider.value = String(this.fromSize(e.size))
     if (document.activeElement !== this.opacitySlider || !e.previewSize) this.opacitySlider.value = String(e.opacity * 100)
     const [size, opacity] = document.querySelectorAll<HTMLElement>('.slider')
-    size.querySelector('span')!.textContent = e.tool === 'fill' ? 'Tolerance' : e.tool === 'shapes' ? 'Thickness' : 'Size'
+    size.querySelector('span')!.textContent = e.tool === 'fill' ? 'Tolerance' : e.tool === 'shapes' ? 'Thickness' : e.tool === 'tiles' ? 'Grid' : 'Size'
     size.querySelector('output')!.textContent = String(Math.round(e.size * 10) / 10)
     opacity.querySelector('output')!.textContent = `${Math.round(e.opacity * 100)}%`
-    // The lasso doesn't paint: its controls would do nothing.
-    this.sizeSlider.disabled = this.opacitySlider.disabled = e.tool === 'lasso'
+    // The lasso doesn't paint: its controls would do nothing. Tiles are always opaque.
+    this.sizeSlider.disabled = e.tool === 'lasso'
+    this.opacitySlider.disabled = e.tool === 'lasso' || e.tool === 'tiles'
 
     this.paintContext()
     for (const p of ['brushes', 'color', 'layers', 'menu'] as const) {
@@ -210,6 +228,8 @@ export class Ui implements EditorUi {
     const e = this.editor
     const area = $('#context')
     area.hidden = this.openPanel !== null
+    if (e.tool === 'tiles') return this.paintTiles(area)
+    this.shownTile = null
     if (e.tool === 'lasso') {
       area.replaceChildren(
         e.hasSelection
@@ -257,6 +277,83 @@ export class Ui implements EditorUi {
       button('image', 'Image', () => $('#file').click()),
     )
     area.replaceChildren(style, kinds)
+  }
+
+  private paintTiles(area: HTMLElement): void {
+    const { editor: e } = this
+    const { tile } = e
+    const selected = tile?.id ?? ERASE
+    const actions = e.picking
+      ? el(
+          'div',
+          { className: 'row' },
+          el('span', { className: 'hint' }, 'Tap the square to turn into a tile'),
+          button('close', 'Cancel', () => e.pickSquare(false)),
+        )
+      : el(
+          'div',
+          { className: 'row' },
+          el('span', { className: 'hint' }, tile?.name ?? 'Erase square'),
+          tile?.own && button('trash', 'Delete tile', () => void this.deleteTile()),
+          button('grid', 'Show grid with every tool', () => {
+            e.settings.grid = !e.settings.grid
+            e.settingsChanged()
+          }, { 'aria-pressed': e.settings.grid }),
+          el('button', { type: 'button', className: 'labeled', onclick: () => void this.newTile() }, icon('plus'), 'New tile'),
+        )
+    const strip = el(
+      'div',
+      { className: 'row strip', role: 'group', 'aria-label': 'Tiles' },
+      button('eraser', 'Erase square', () => e.selectTile(ERASE), { 'aria-pressed': !tile }),
+      ...e.tiles.map((t) => {
+        t.canvas.className = isPixelArt(t.canvas) ? 'pixel-art' : ''
+        return el(
+          'button',
+          { type: 'button', className: 'icon', 'aria-label': t.name, title: t.name, 'aria-pressed': t === tile, onclick: () => e.selectTile(t.id) },
+          t.canvas,
+        )
+      }),
+    )
+    // The row is rebuilt on every refresh: it stays where it was, unless there is another tile to show.
+    const scroll = area.querySelector('.strip')?.scrollLeft ?? 0
+    const focused = area.contains(document.activeElement) && document.activeElement!.ariaLabel
+    area.replaceChildren(actions, strip)
+    strip.scrollLeft = scroll
+    if (focused) area.querySelector<HTMLElement>(`[aria-label="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true })
+    if (area.hidden) this.shownTile = null
+    else if (this.shownTile !== selected) {
+      this.shownTile = selected
+      const b = strip.querySelector<HTMLElement>('[aria-pressed=true]')!
+      strip.scrollLeft = clamp(strip.scrollLeft, b.offsetLeft + b.offsetWidth - strip.clientWidth, b.offsetLeft)
+    }
+  }
+
+  private async newTile(): Promise<void> {
+    const pick = await dialog<true>((close) => [
+      el('h2', {}, 'New tile'),
+      el('button', { type: 'button', className: 'option', onclick: () => close(true) }, icon('grid'), 'From a square of the drawing'),
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'option',
+          onclick: () => {
+            $<HTMLDialogElement>('#dialog').close()
+            $('#tile-files').click()
+          },
+        },
+        icon('image'),
+        'From image files',
+      ),
+    ])
+    if (pick) this.editor.pickSquare(true)
+  }
+
+  private async deleteTile(): Promise<void> {
+    const { tile } = this.editor
+    if (tile?.own && (await confirm('Delete the tile?', `“${tile.name}” will be removed from your tiles. Drawings that use it stay the same.`, 'Delete'))) {
+      await this.editor.deleteTile(tile)
+    }
   }
 
   // -------------------------------------------------------------- brushes

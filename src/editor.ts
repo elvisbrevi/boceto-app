@@ -19,10 +19,12 @@ import type { Action, GestureHost } from './gestures'
 import { brushById, type Brush } from './brushes'
 import { Painter } from './painter'
 import { floodFill } from './fill'
+import { cellAt, cellRect, cellsBetween, mirrorCell } from './grid'
+import { addTile, builtInTiles, ERASE, ownTiles, removeTile, square, stampTile, type Tile } from './tiles'
 import { Tracer, type Sample } from './stroke'
 import { toDrawing, clampRect, toScreen, distance, fit, union, type Point, type Rect, type View } from './view'
 
-export type Tool = 'brush' | 'eraser' | 'fill' | 'lasso' | 'shapes'
+export type Tool = 'brush' | 'eraser' | 'fill' | 'lasso' | 'shapes' | 'tiles'
 export type ShapeTool = 'move' | Exclude<ShapeKind, 'image'>
 
 /** Pixels cut out with the lasso, while they move over their layer. */
@@ -44,6 +46,7 @@ export interface EditorUi {
   /** Closes the open panel, if any; true if it closed one. */
   closePanel(): boolean
   askText(current: string): Promise<string | null>
+  askTileName(current: string): Promise<string | null>
   /** Part of the screen the bars leave free. */
   freeArea(): Rect
 }
@@ -58,6 +61,9 @@ export class Editor implements GestureHost {
   tool: Tool = 'brush'
   shapeTool: ShapeTool = 'rect'
   symmetry = false
+  readonly tiles: Tile[] = builtInTiles()
+  /** The next square tapped becomes a new tile. */
+  picking = false
   /** Diameter shown while the size slider is moving. */
   previewSize: number | null = null
 
@@ -86,6 +92,7 @@ export class Editor implements GestureHost {
 
   setDrawing(doc: Drawing): void {
     this.live = this.floating = this.lasso = this.selection = null
+    this.picking = false
     this.doc?.release()
     this.doc = doc
     this.fitted = true
@@ -149,13 +156,17 @@ export class Editor implements GestureHost {
   get size(): number {
     const o = this.selected
     if (this.tool === 'fill') return this.settings.tolerance
+    if (this.tool === 'tiles') return this.doc.cell
     if (this.tool === 'shapes') return o ? (o.kind === 'text' ? textSize(o) : o.thickness) : this.settings.thickness
     return this.settings.sizes[this.brush.id].size
   }
 
   set size(n: number) {
     if (this.tool === 'fill') this.settings.tolerance = n
-    else if (this.tool === 'shapes') {
+    else if (this.tool === 'tiles') {
+      this.doc.cell = n
+      this.doc.onModified()
+    } else if (this.tool === 'shapes') {
       if (this.selected?.kind !== 'text') this.settings.thickness = n
       this.tweak((o) => (o.kind === 'text' ? measureText(o, Math.max(8, n)) : { ...o, thickness: n }))
     } else this.settings.sizes[this.brush.id].size = n
@@ -164,6 +175,7 @@ export class Editor implements GestureHost {
 
   get opacity(): number {
     if (this.tool === 'fill') return this.settings.fillOpacity
+    if (this.tool === 'tiles') return 1
     if (this.tool === 'shapes') return this.selected?.opacity ?? this.settings.shapeOpacity
     return this.settings.sizes[this.brush.id].opacity
   }
@@ -225,6 +237,7 @@ export class Editor implements GestureHost {
   selectTool(h: Tool): void {
     if (h === this.tool) return
     this.dropSelection()
+    this.picking = false
     this.tool = h
     this.ui.refresh()
   }
@@ -316,7 +329,7 @@ export class Editor implements GestureHost {
   }
 
   hold(m: Sample): Action | null {
-    if (this.tool === 'lasso' || this.tool === 'shapes') return null
+    if (this.tool === 'lasso' || this.tool === 'shapes' || this.tool === 'tiles') return null
     if (this.ui.closePanel()) return null
     return this.keepAlive(this.eyedropperAction(m))
   }
@@ -354,6 +367,8 @@ export class Editor implements GestureHost {
       case 'shapes':
         if (this.shapeTool === 'move') return this.moveAction(m)
         return this.shapeTool === 'text' ? this.textAction(m) : this.shapeAction(m, this.shapeTool)
+      case 'tiles':
+        return this.picking ? this.pickSquareAction(m) : this.tileAction(m)
     }
   }
 
@@ -490,6 +505,157 @@ export class Editor implements GestureHost {
       finish: () => {},
       cancel: () => {},
     }
+  }
+
+  // -------------------------------------------------------------- tiles
+
+  /** The tile to paint with; null when erasing squares. */
+  get tile(): Tile | null {
+    const { tile } = this.settings
+    return tile === ERASE ? null : (this.tiles.find((t) => t.id === tile) ?? this.tiles[0])
+  }
+
+  selectTile(id: string): void {
+    this.picking = false
+    this.settings.tile = id
+    this.settingsChanged()
+  }
+
+  pickSquare(on: boolean): void {
+    this.picking = on
+    this.ui.refresh()
+  }
+
+  async loadTiles(): Promise<void> {
+    try {
+      const loaded = await ownTiles()
+      for (const r of loaded) if (r.status === 'fulfilled') this.tiles.push(r.value)
+      if (loaded.some((r) => r.status === 'rejected')) this.ui.notify('Couldn’t load some of your tiles')
+      this.ui.refresh()
+    } catch {
+      this.ui.notify('Couldn’t load your tiles')
+    }
+  }
+
+  private async keepTile(name: string, canvas: HTMLCanvasElement): Promise<Tile | null> {
+    try {
+      const tile = await addTile(name, canvas)
+      this.tiles.push(tile)
+      this.ui.refresh()
+      return tile
+    } catch {
+      this.ui.notify('Couldn’t save the tile')
+      return null
+    }
+  }
+
+  async importTiles(files: File[]): Promise<void> {
+    const before = this.settings.tile
+    let last: Tile | null = null
+    for (const file of files) {
+      try {
+        last = (await this.keepTile(file.name.replace(/\.[^.]*$/, '') || 'Tile', await square(file))) ?? last
+      } catch {
+        this.ui.notify(`Couldn’t open “${file.name}”`)
+      }
+    }
+    // Unless another one was chosen in the meantime.
+    if (last && this.settings.tile === before) this.selectTile(last.id)
+  }
+
+  async deleteTile(tile: Tile): Promise<void> {
+    try {
+      await removeTile(tile.id)
+      this.tiles.splice(this.tiles.indexOf(tile), 1)
+      this.ui.refresh()
+    } catch {
+      this.ui.notify('Couldn’t delete the tile')
+    }
+  }
+
+  private tileAction(m0: Sample): Action | null {
+    const { doc, tile } = this
+    if (!tile && doc.activeLayer.kind === 'shapes') {
+      this.ui.notify('This is a shapes layer: choose a drawing layer to erase its squares')
+      return null
+    }
+    const target = this.layerFor('drawing')
+    if (!target) return null
+    const { layer, created } = target
+    const { cell } = doc
+    const ctx = doc.beginBlend(layer)
+    if (layer.alphaLocked) ctx.globalCompositeOperation = 'source-atop'
+    const painted = new Set<string>()
+    let bounds: Rect | null = null
+    let dirty: Rect | null = null
+    const paint = (c: Point, flipped: boolean) => {
+      const z = cellRect(c, cell)
+      const visible = clampRect(z, doc.width, doc.height)
+      if (!visible || painted.has(`${c.x},${c.y}`)) return
+      painted.add(`${c.x},${c.y}`)
+      if (tile) stampTile(ctx, tile.canvas, z, flipped)
+      else ctx.clearRect(z.x, z.y, z.w, z.h)
+      dirty = union(dirty, visible)
+    }
+    // Once per batch of samples: a fast finger crosses many squares and composing every layer for each one lags behind.
+    const show = () => {
+      if (!dirty) return
+      bounds = union(bounds, dirty)
+      doc.compose(dirty)
+      dirty = null
+    }
+    let last = cellAt(this.toDoc(m0), cell)
+    const goTo = (to: Point) => {
+      for (const c of cellsBetween(last, to)) {
+        paint(c, false)
+        if (this.symmetry) paint(mirrorCell(c, cell, doc.width), true)
+      }
+      last = to
+    }
+    goTo(last)
+    show()
+    const cancel = () => {
+      doc.discardBlend()
+      if (created) doc.revert()
+    }
+    return {
+      move: (ms) => {
+        for (const m of ms) goTo(cellAt(this.toDoc(m), cell))
+        show()
+      },
+      finish: () => (bounds ? doc.commitBlend(layer, bounds, created) : cancel()),
+      cancel,
+    }
+  }
+
+  /** Outlines the square under the finger and, on lifting it, turns what is drawn there into a tile. */
+  private pickSquareAction(m0: Sample): Action {
+    let z: Rect
+    const aim = (m: Sample) => {
+      z = cellRect(cellAt(this.toDoc(m), this.doc.cell), this.doc.cell)
+      const [x, y] = [z.x + z.w, z.y + z.h]
+      this.lasso = [{ x: z.x, y: z.y }, { x, y: z.y }, { x, y }, { x: z.x, y }]
+    }
+    aim(m0)
+    return {
+      move: (ms) => aim(ms.at(-1)!),
+      finish: () => {
+        this.lasso = null
+        void this.captureTile(z)
+      },
+      cancel: () => (this.lasso = null),
+    }
+  }
+
+  private async captureTile(z: Rect): Promise<void> {
+    const canvas = this.doc.cutOut(z)
+    if (!paintedArea(ctx2d(canvas).getImageData(0, 0, z.w, z.h))) return this.ui.notify('There is nothing drawn in that square')
+    this.pickSquare(false)
+    const suggested = `Tile ${this.tiles.filter((t) => t.own).length + 1}`
+    const name = await this.ui.askTileName(suggested)
+    if (name === null) return
+    const tile = await this.keepTile(name || suggested, canvas)
+    if (tile) this.selectTile(tile.id)
   }
 
   // -------------------------------------------------------------- shapes
@@ -934,6 +1100,7 @@ export class Editor implements GestureHost {
     ctx.imageSmoothingEnabled = e < 3
     ctx.imageSmoothingQuality = 'medium'
     ctx.drawImage(doc.composite, 0, 0)
+    if (this.tool === 'tiles' || this.settings.grid) this.drawGrid()
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.lineCap = ctx.lineJoin = 'round'
@@ -951,6 +1118,23 @@ export class Editor implements GestureHost {
     if (box) this.drawHandles(box)
     if (this.previewSize !== null) this.drawSizePreview(this.previewSize)
     if (this.eyedropper) this.drawEyedropper(this.eyedropper)
+  }
+
+  /** With the drawing's own transform. Thin rectangles: a path with this many lines is slow to stroke once rotated. */
+  private drawGrid(): void {
+    const { ctx } = this
+    const { cell, width, height } = this.doc
+    const { scale } = this.v
+    if (cell * scale < 4) return // from this far it would only be a stain
+    // Fixed colors with a white halo: the paper does not change with the theme.
+    for (const [color, alpha, thickness] of [['#ffffff', 0.35, 2], ['#0a7ba8', 0.6, 0.75]] as const) {
+      const w = thickness / scale
+      ctx.fillStyle = color
+      ctx.globalAlpha = alpha
+      for (let x = 0; x <= width; x += cell) ctx.fillRect(x - w / 2, 0, w, height)
+      for (let y = 0; y <= height; y += cell) ctx.fillRect(0, y - w / 2, width, w)
+    }
+    ctx.globalAlpha = 1
   }
 
   private checkerboard(): CanvasPattern {
