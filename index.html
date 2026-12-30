@@ -28,6 +28,7 @@
       <symbol id="i-fill" viewBox="0 0 24 24"><path d="m10.5 4 8 8-6.7 6.7a1.8 1.8 0 0 1-2.6 0l-5.4-5.4a1.8 1.8 0 0 1 0-2.6L12 2.5M4 12h14M20.5 15.5s1.8 2.2 1.8 3.5a1.8 1.8 0 0 1-3.6 0c0-1.3 1.8-3.5 1.8-3.5z" /></symbol>
       <symbol id="i-lasso" viewBox="0 0 24 24"><path d="M8 15.5c-3-.9-5-2.9-5-5.5C3 6.4 7 4 12 4s9 2.4 9 6-4 6-9 6c-.7 0-1.4 0-2-.1M8 13.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.5 17.5c0 1.5-1 2.5-2.5 3" /></symbol>
       <symbol id="i-shapes" viewBox="0 0 24 24"><rect x="3.5" y="10" width="10.5" height="10.5" rx="1.5" /><path d="M9.5 6.8a6 6 0 1 1 7.7 7.7" /></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2" /><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17" /></symbol>
       <symbol id="i-move" viewBox="0 0 24 24"><path d="m5 3.5 14 7-6 2-2.5 6z" /></symbol>
       <symbol id="i-rect" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2" /></symbol>
       <symbol id="i-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="7.5" /></symbol>
@@ -89,6 +90,7 @@
         <button type="button" data-tool="fill"><svg><use href="#i-fill" /></svg><span>Fill</span></button>
         <button type="button" data-tool="lasso"><svg><use href="#i-lasso" /></svg><span>Lasso</span></button>
         <button type="button" data-tool="shapes"><svg><use href="#i-shapes" /></svg><span>Shapes</span></button>
+        <button type="button" data-tool="tiles"><svg><use href="#i-grid" /></svg><span>Tiles</span></button>
         <button id="btn-color" type="button" aria-expanded="false" aria-controls="panel-color"><i class="swatch"></i><span>Color</span></button>
       </nav>
     </footer>
@@ -103,6 +105,7 @@
 
     <dialog id="dialog"></dialog>
     <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+    <input id="tile-files" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
 
     <script type="module" src="/src/main.ts"></script>
   </body>

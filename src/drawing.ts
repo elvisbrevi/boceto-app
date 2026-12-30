@@ -1,4 +1,5 @@
 import { loadImage, drawShape, type Shape } from './shapes'
+import { DEFAULT_CELL } from './grid'
 import { clampRect, clamp, type Rect } from './view'
 
 export type BlendMode = 'source-over' | 'multiply' | 'screen' | 'overlay' | 'lighter' | 'darken' | 'lighten'
@@ -37,6 +38,8 @@ export interface SavedDrawing {
   height: number
   background: Background
   active: string
+  /** Missing in drawings from before the grid existed. */
+  cell?: number
   layers: (LayerData & { pixels: Blob | null })[]
 }
 
@@ -89,7 +92,7 @@ const encoderBroken = new Promise<null>((ok) => encoder.addEventListener('error'
  * Encodes in a worker because Chromium leaves canvas.toBlob for idle time, up to
  * a second, and a phone may freeze the app before that. If the worker cannot do it, it is done here.
  */
-async function toBlob(c: HTMLCanvasElement): Promise<Blob> {
+export async function toBlob(c: HTMLCanvasElement): Promise<Blob> {
   const { port1, port2 } = new MessageChannel()
   const bitmap = await createImageBitmap(c)
   const reply = new Promise<Blob | null>((ok) => (port1.onmessage = (e) => ok(e.data)))
@@ -110,6 +113,8 @@ export class Drawing {
   layers: Layer[] = []
   active = ''
   background: Background = { color: '#ffffff', visible: true }
+  /** Side of the grid squares. */
+  cell = DEFAULT_CELL
 
   readonly whole: Rect
   readonly maxLayers: number
@@ -262,6 +267,19 @@ export class Drawing {
       ctx.fillStyle = this.background.color
       ctx.fillRect(z.x, z.y, z.w, z.h)
     }
+    this.paintLayers(ctx, z)
+  }
+
+  /** What is drawn inside `z`, without the paper. */
+  cutOut(z: Rect): HTMLCanvasElement {
+    const c = newCanvas(z.w, z.h)
+    const ctx = ctx2d(c)
+    ctx.translate(-z.x, -z.y)
+    this.paintLayers(ctx, z)
+    return c
+  }
+
+  private paintLayers(ctx: CanvasRenderingContext2D, z: Rect): void {
     for (const c of this.layers) {
       if (!c.visible) continue
       ctx.globalAlpha = c.opacity
@@ -386,13 +404,13 @@ export class Drawing {
 
   /** Everything is captured at the same instant; only the layers that changed are encoded. */
   async serialize(): Promise<{ drawing: SavedDrawing; thumbnail: Blob }> {
-    const { id, width, height, active } = this
+    const { id, width, height, active, cell } = this
     const background = { ...this.background }
     const thumbnail = this.thumbnail(480)
     const layers = await Promise.all(
       this.layers.map(async ({ canvas, ...data }) => ({ ...data, pixels: data.kind === 'drawing' ? await this.encode(canvas) : null })),
     )
-    return { drawing: { id, width, height, background, active, layers }, thumbnail: await thumbnail }
+    return { drawing: { id, width, height, background, active, cell, layers }, thumbnail: await thumbnail }
   }
 
   private encode(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -422,6 +440,7 @@ export class Drawing {
     const doc = new Drawing(g.width, g.height)
     doc.id = g.id
     doc.background = g.background
+    doc.cell = g.cell ?? DEFAULT_CELL
     for (const { pixels, ...data } of g.layers) {
       const layer: Layer = { ...data, canvas: newCanvas(g.width, g.height) }
       if (pixels) {

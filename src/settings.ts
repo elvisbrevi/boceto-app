@@ -15,6 +15,9 @@ export interface Settings {
   tolerance: number
   fillOpacity: number
   smoothing: number
+  tile: string
+  /** Shows the grid with every tool, not only with the tiles. */
+  grid: boolean
   /** Fingers only move the canvas; null = undecided until a stylus is used. */
   stylusOnly: boolean | null
 }
@@ -37,6 +40,8 @@ const defaults: Settings = {
   tolerance: 40,
   fillOpacity: 1,
   smoothing: 0.2,
+  tile: 'ground',
+  grid: false,
   stylusOnly: null,
 }
 
