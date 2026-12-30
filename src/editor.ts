@@ -516,6 +516,7 @@ export class Editor implements GestureHost {
   }
 
   selectTile(id: string): void {
+    this.picking = false
     this.settings.tile = id
     this.settingsChanged()
   }
@@ -527,34 +528,39 @@ export class Editor implements GestureHost {
 
   async loadTiles(): Promise<void> {
     try {
-      this.tiles.push(...(await ownTiles()))
+      const loaded = await ownTiles()
+      for (const r of loaded) if (r.status === 'fulfilled') this.tiles.push(r.value)
+      if (loaded.some((r) => r.status === 'rejected')) this.ui.notify('Couldn’t load some of your tiles')
       this.ui.refresh()
     } catch {
       this.ui.notify('Couldn’t load your tiles')
     }
   }
 
-  private async keepTile(name: string, canvas: HTMLCanvasElement): Promise<void> {
+  private async keepTile(name: string, canvas: HTMLCanvasElement): Promise<Tile | null> {
     try {
       const tile = await addTile(name, canvas)
       this.tiles.push(tile)
-      this.selectTile(tile.id)
+      this.ui.refresh()
+      return tile
     } catch {
       this.ui.notify('Couldn’t save the tile')
+      return null
     }
   }
 
   async importTiles(files: File[]): Promise<void> {
+    const before = this.settings.tile
+    let last: Tile | null = null
     for (const file of files) {
-      let canvas: HTMLCanvasElement
       try {
-        canvas = await square(file)
+        last = (await this.keepTile(file.name.replace(/\.[^.]*$/, '') || 'Tile', await square(file))) ?? last
       } catch {
         this.ui.notify(`Couldn’t open “${file.name}”`)
-        continue
       }
-      await this.keepTile(file.name.replace(/\.[^.]*$/, '') || 'Tile', canvas)
     }
+    // Unless another one was chosen in the meantime.
+    if (last && this.settings.tile === before) this.selectTile(last.id)
   }
 
   async deleteTile(tile: Tile): Promise<void> {
@@ -581,6 +587,7 @@ export class Editor implements GestureHost {
     if (layer.alphaLocked) ctx.globalCompositeOperation = 'source-atop'
     const painted = new Set<string>()
     let bounds: Rect | null = null
+    let dirty: Rect | null = null
     const paint = (c: Point, flipped: boolean) => {
       const z = cellRect(c, cell)
       const visible = clampRect(z, doc.width, doc.height)
@@ -588,8 +595,14 @@ export class Editor implements GestureHost {
       painted.add(`${c.x},${c.y}`)
       if (tile) stampTile(ctx, tile.canvas, z, flipped)
       else ctx.clearRect(z.x, z.y, z.w, z.h)
-      bounds = union(bounds, visible)
-      doc.compose(visible)
+      dirty = union(dirty, visible)
+    }
+    // Once per batch of samples: a fast finger crosses many squares and composing every layer for each one lags behind.
+    const show = () => {
+      if (!dirty) return
+      bounds = union(bounds, dirty)
+      doc.compose(dirty)
+      dirty = null
     }
     let last = cellAt(this.toDoc(m0), cell)
     const goTo = (to: Point) => {
@@ -600,12 +613,16 @@ export class Editor implements GestureHost {
       last = to
     }
     goTo(last)
+    show()
     const cancel = () => {
       doc.discardBlend()
       if (created) doc.revert()
     }
     return {
-      move: (ms) => ms.forEach((m) => goTo(cellAt(this.toDoc(m), cell))),
+      move: (ms) => {
+        for (const m of ms) goTo(cellAt(this.toDoc(m), cell))
+        show()
+      },
       finish: () => (bounds ? doc.commitBlend(layer, bounds, created) : cancel()),
       cancel,
     }
@@ -634,8 +651,11 @@ export class Editor implements GestureHost {
     const canvas = this.doc.cutOut(z)
     if (!paintedArea(ctx2d(canvas).getImageData(0, 0, z.w, z.h))) return this.ui.notify('There is nothing drawn in that square')
     this.pickSquare(false)
-    const name = await this.ui.askTileName(`Tile ${this.tiles.filter((t) => t.own).length + 1}`)
-    if (name) await this.keepTile(name, canvas)
+    const suggested = `Tile ${this.tiles.filter((t) => t.own).length + 1}`
+    const name = await this.ui.askTileName(suggested)
+    if (name === null) return
+    const tile = await this.keepTile(name || suggested, canvas)
+    if (tile) this.selectTile(tile.id)
   }
 
   // -------------------------------------------------------------- shapes
@@ -1080,10 +1100,10 @@ export class Editor implements GestureHost {
     ctx.imageSmoothingEnabled = e < 3
     ctx.imageSmoothingQuality = 'medium'
     ctx.drawImage(doc.composite, 0, 0)
+    if (this.tool === 'tiles' || this.settings.grid) this.drawGrid()
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.lineCap = ctx.lineJoin = 'round'
-    if (this.tool === 'tiles' || this.settings.grid) this.drawGrid()
     if (this.symmetry) {
       ctx.setLineDash([2, 6])
       this.line([{ x: doc.width / 2, y: 0 }, { x: doc.width / 2, y: doc.height }], false)
@@ -1100,26 +1120,20 @@ export class Editor implements GestureHost {
     if (this.eyedropper) this.drawEyedropper(this.eyedropper)
   }
 
+  /** With the drawing's own transform. Thin rectangles: a path with this many lines is slow to stroke once rotated. */
   private drawGrid(): void {
-    const { ctx, doc, theme } = this
-    const { cell, width, height } = doc
-    if (cell * this.v.scale < 4) return // from this far it would only be a stain
-    ctx.beginPath()
-    const line = (a: Point, b: Point) => {
-      const [p, q] = [toScreen(this.v, a), toScreen(this.v, b)]
-      ctx.moveTo(p.x, p.y)
-      ctx.lineTo(q.x, q.y)
+    const { ctx } = this
+    const { cell, width, height } = this.doc
+    const { scale } = this.v
+    if (cell * scale < 4) return // from this far it would only be a stain
+    // Fixed colors with a white halo: the paper does not change with the theme.
+    for (const [color, alpha, thickness] of [['#ffffff', 0.35, 2], ['#0a7ba8', 0.6, 0.75]] as const) {
+      const w = thickness / scale
+      ctx.fillStyle = color
+      ctx.globalAlpha = alpha
+      for (let x = 0; x <= width; x += cell) ctx.fillRect(x - w / 2, 0, w, height)
+      for (let y = 0; y <= height; y += cell) ctx.fillRect(0, y - w / 2, width, w)
     }
-    for (let x = 0; x <= width; x += cell) line({ x, y: 0 }, { x, y: height })
-    for (let y = 0; y <= height; y += cell) line({ x: 0, y }, { x: width, y })
-    ctx.globalAlpha = 0.35
-    ctx.strokeStyle = theme.paper
-    ctx.lineWidth = 2
-    ctx.stroke()
-    ctx.globalAlpha = 0.6
-    ctx.strokeStyle = theme.accent
-    ctx.lineWidth = 0.75
-    ctx.stroke()
     ctx.globalAlpha = 1
   }
 

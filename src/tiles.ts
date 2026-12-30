@@ -38,8 +38,9 @@ export function builtInTiles(): Tile[] {
   })
 }
 
-export async function ownTiles(): Promise<Tile[]> {
-  return Promise.all((await listTiles()).map(async ({ id, name, image }) => ({ id, name, canvas: await square(image), own: true })))
+/** One by one, so a damaged tile does not take the others with it. */
+export async function ownTiles(): Promise<PromiseSettledResult<Tile>[]> {
+  return Promise.allSettled((await listTiles()).map(async ({ id, name, image }) => ({ id, name, canvas: await square(image), own: true })))
 }
 
 export async function addTile(name: string, canvas: HTMLCanvasElement): Promise<Tile> {
@@ -59,7 +60,8 @@ export async function square(image: Blob): Promise<HTMLCanvasElement> {
   const canvas = newCanvas(side, side)
   const ctx = ctx2d(canvas)
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(bitmap, (side - w) / 2, (side - h) / 2, w, h)
+  // Half a pixel off would blur pixel art.
+  ctx.drawImage(bitmap, Math.floor((side - w) / 2), Math.floor((side - h) / 2), w, h)
   bitmap.close()
   return canvas
 }

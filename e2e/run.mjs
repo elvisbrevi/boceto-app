@@ -394,6 +394,44 @@ async function tiles(engine, device) {
     return a.every((v, i) => Math.abs(v - b[i]) <= 2)
   })
   assert.ok(same, 'and looks like the original')
+  // Choosing a tile leaves the picking mode, and an empty name keeps the suggested one.
+  await button('New tile').click()
+  await button('From a square of the drawing').click()
+  await strip.getByRole('button', { name: 'Brick' }).click()
+  await drag([4, 9], [4, 9], 1)
+  assert.match(await row(9), /^\.{4}#\.+$/, 'paints instead of picking')
+  await button('New tile').click()
+  await button('From a square of the drawing').click()
+  await drag([4, 9], [4, 9], 1)
+  await page.getByRole('textbox', { name: 'Tile name' }).fill('')
+  await button('Done').click()
+  await strip.getByRole('button', { name: 'Tile 2' }).waitFor()
+  await button('Delete tile').click()
+  await button('Delete').click()
+
+  // Images: pixel art is kept exact, and importing does not override a tile chosen meanwhile.
+  const sprite = await page.evaluate(async () => {
+    const c = document.createElement('canvas')
+    c.width = 16
+    c.height = 23
+    const ctx = c.getContext('2d')
+    for (let i = 0; i < 16 * 23; i++) {
+      ctx.fillStyle = (i + Math.floor(i / 16)) % 2 ? '#f00' : '#00f'
+      ctx.fillRect(i % 16, Math.floor(i / 16), 1, 1)
+    }
+    const file = new File([await new Promise((ok) => c.toBlob(ok))], 'sprite.png', { type: 'image/png' })
+    const e = window.__boceto
+    const importing = e.importTiles([file])
+    e.selectTile('erase')
+    await importing
+    const tile = e.tiles.at(-1)
+    const { data } = tile.canvas.getContext('2d').getImageData(0, 0, 23, 23)
+    const inks = new Set()
+    for (let i = 0; i < data.length; i += 4) inks.add(data.slice(i, i + 4).join())
+    await e.deleteTile(tile)
+    return { inks: [...inks].sort(), selected: e.settings.tile }
+  })
+  assert.deepEqual(sprite, { inks: ['0,0,0,0', '0,0,255,255', '255,0,0,255'], selected: 'erase' })
   await page.locator('#tile-files').setInputFiles(new globalThis.URL('../public/icon-192.png', import.meta.url).pathname)
   await strip.getByRole('button', { name: 'icon-192' }).waitFor()
 

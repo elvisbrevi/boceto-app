@@ -200,6 +200,7 @@ export class Ui implements EditorUi {
     for (const b of document.querySelectorAll<HTMLElement>('[data-tool]')) b.ariaPressed = String(b.dataset.tool === e.tool)
     $('#btn-color').style.setProperty('--color', e.color)
 
+    this.sizeSlider.step = String(e.tool === 'tiles' ? (1000 * CELL_STEP) / MAX_CELL : 1)
     if (document.activeElement !== this.sizeSlider || !e.previewSize) this.sizeSlider.value = String(this.fromSize(e.size))
     if (document.activeElement !== this.opacitySlider || !e.previewSize) this.opacitySlider.value = String(e.opacity * 100)
     const [size, opacity] = document.querySelectorAll<HTMLElement>('.slider')
@@ -315,8 +316,10 @@ export class Ui implements EditorUi {
     )
     // The row is rebuilt on every refresh: it stays where it was, unless there is another tile to show.
     const scroll = area.querySelector('.strip')?.scrollLeft ?? 0
+    const focused = area.contains(document.activeElement) && document.activeElement!.ariaLabel
     area.replaceChildren(actions, strip)
     strip.scrollLeft = scroll
+    if (focused) area.querySelector<HTMLElement>(`[aria-label="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true })
     if (area.hidden) this.shownTile = null
     else if (this.shownTile !== selected) {
       this.shownTile = selected
